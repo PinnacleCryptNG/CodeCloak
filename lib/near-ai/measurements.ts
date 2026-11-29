@@ -29,6 +29,7 @@ export const DEFAULT_TRUSTED_MEASUREMENTS: TrustedMeasurements = {
       "cdb7727578dbbac45b27d46933d4ce84da093891af9eed3ff490ef0d41d1d096", // dstack-0.5.12, cloud-api@sha256:d74c3c3e (2026-11-09)
       "53cd435edbc129f848ed0ddce301f7f192446fe39683713a38537820bea7e1fb", // dstack-0.5.12, cloud-api@sha256:d996bb08 (2026-11-20)
       "1787a4af87eaf4bb139b555c3148ea6cffb01442b9fd7db4304e23b24f4db993", // same images as 53cd435e, adds AUTH_ADMIN_TOKENS_ONLY env default (2026-11-23)
+      "c808f554c5249e2386d9bf69874dcec1426ee8fd6d4ba80993942a087fbd03c6", // dstack-0.5.12, cloud-api@sha256:cabf2003, otelcol-contrib@sha256:e40d61f1 (2026-11-23)
     ],
   },
   model: {
