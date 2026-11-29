@@ -1,0 +1,69 @@
+# Polls NEAR AI Cloud attestation every 30 minutes. When NEAR rotates enclave images, CodeCloak fails closed (403)
+# until the new measurements are allowlisted; this opens a PR with the new values and a review report.
+# It never merges: a human must review the images and pre_launch_script first.
+name: NEAR rotation watch
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: near-rotation-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BRANCH: near-rotation/auto
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # An open watcher PR is extended rather than replaced, so values from hosts an earlier poll saw stay pending.
+      - name: Continue the open allowlist PR, if any
+        id: base
+        run: |
+          echo "REPORT=$RUNNER_TEMP/rotation-report.md" >> "$GITHUB_ENV"
+          open_pr="$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')"
+          if [ -n "$open_pr" ]; then
+            git fetch --quiet origin "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: watch
+        run: npx tsx scripts/rotation-watch.ts --rounds 6 --write --report "$REPORT"
+      - name: Check the updated allowlist
+        if: steps.watch.outputs.changed == 'true'
+        run: npm test && npm run test:failclosed && npx tsc --noEmit
+      - name: Open or update the allowlist PR
+        if: steps.watch.outputs.changed == 'true'
+        run: |
+          title="Allowlist NEAR AI Cloud enclave rotation ($(date -u +%F))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -am "$title"
+          if [ "${{ steps.base.outputs.open }}" = "true" ]; then
+            git push origin "$BRANCH"
+            gh pr comment "$BRANCH" --body-file "$REPORT"
+          else
+            git push --force origin "$BRANCH"
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$REPORT"
+          fi
+      - name: Fail on values that need a manual review
+        if: steps.watch.outputs.rejected == 'true'
+        run: |
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::NEAR served measurements that rotation-watch will not allowlist automatically. See the job summary."
+          exit 1

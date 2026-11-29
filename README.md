@@ -79,7 +79,7 @@ Other checks: `npm test` (78 unit tests), `npm run lint`, `npm run build`.
 | `NEARAI_API_KEY` | yes | — | NEAR AI Cloud key. Server-side only; never sent to the browser. |
 | `NEARAI_CLOUD_API_KEY` | no | — | Accepted as a fallback name for the key. |
 | `NEARAI_MODEL` | no | `Qwen/Qwen3.8-27B` | Model to attest and run. `z-ai/glm-5.3-flash` also passes attestation. Use NEAR TEE models only. |
-| `CODECLOAK_TRUSTED_MEASUREMENTS` | no | built-in (`lib/near-ai/measurements.ts`) | JSON allowlist of enclave measurements; replaces the defaults. When NEAR ships new images, reviews fail closed until you run `npm run measurements`, review the output and set it here. |
+| `CODECLOAK_TRUSTED_MEASUREMENTS` | no | built-in (`lib/near-ai/measurements.ts`) | JSON allowlist of enclave measurements; replaces the defaults. When NEAR ships new images, reviews fail closed until the allowlist is updated. `.github/workflows/near-rotation-watch.yml` checks every 30 minutes and opens a PR with the new values and a review report; review the images and `pre_launch_script`, then merge. You can also run `npm run measurements` and set it here. |
 | `TRUSTED_PROXY_IP_HEADER` | no | — | Off Vercel only: the client-IP header your reverse proxy overwrites or appends to (e.g. `X-Forwarded-For`, last hop used). Unset means one shared rate-limit bucket for all clients. |
 
 ## Zero retention and abuse limits
