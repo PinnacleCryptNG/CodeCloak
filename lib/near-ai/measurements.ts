@@ -28,6 +28,7 @@ export const DEFAULT_TRUSTED_MEASUREMENTS: TrustedMeasurements = {
       "dc14d62b75ffde97f64fdba40c6be681b6818eb12312e1adee60b3cd4de2533b", // dstack-0.5.12
       "cdb7727578dbbac45b27d46933d4ce84da093891af9eed3ff490ef0d41d1d096", // dstack-0.5.12, cloud-api@sha256:d74c3c3e (2026-11-09)
       "53cd435edbc129f848ed0ddce301f7f192446fe39683713a38537820bea7e1fb", // dstack-0.5.12, cloud-api@sha256:d996bb08 (2026-11-20)
+      "1787a4af87eaf4bb139b555c3148ea6cffb01442b9fd7db4304e23b24f4db993", // dstack-0.5.12, cloud-api@sha256:cabf2003 (2026-11-23)
     ],
   },
   model: {
