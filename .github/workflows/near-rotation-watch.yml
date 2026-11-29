@@ -1,0 +1,63 @@
+# Polls NEAR AI Cloud attestation every 30 minutes. When NEAR rotates enclave images, CodeCloak fails closed (403)
+# until the new measurements are allowlisted; this opens a PR with the new values and a review report.
+# It never merges: a human must review the images and pre_launch_script first.
+name: NEAR rotation watch
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: near-rotation-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BRANCH: near-rotation/auto
+      REPORT: ${{ runner.temp }}/rotation-report.md
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: watch
+        run: npx tsx scripts/rotation-watch.ts --rounds 6 --write --report "$REPORT"
+      - name: Check the updated allowlist
+        if: steps.watch.outputs.changed == 'true'
+        run: npm test && npm run test:failclosed && npx tsc --noEmit
+      - name: Open or update the allowlist PR
+        if: steps.watch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git fetch --quiet origin "$BRANCH" && git diff --quiet FETCH_HEAD -- lib/near-ai/measurements.ts; then
+            echo "Open PR on $BRANCH already has these values."
+            exit 0
+          fi
+          title="Allowlist NEAR AI Cloud enclave rotation ($(date -u +%F))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -am "$title"
+          git push --force origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')" ]; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$REPORT"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$REPORT"
+          fi
+      - name: Fail on values that need a manual review
+        if: steps.watch.outputs.rejected == 'true'
+        run: |
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::NEAR served measurements that rotation-watch will not allowlist automatically. See the job summary."
+          exit 1
