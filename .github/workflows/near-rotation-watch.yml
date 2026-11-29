@@ -30,7 +30,8 @@ jobs:
         id: base
         run: |
           echo "REPORT=$RUNNER_TEMP/rotation-report.md" >> "$GITHUB_ENV"
-          if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')" ]; then
+          open_pr="$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')"
+          if [ -n "$open_pr" ]; then
             git fetch --quiet origin "$BRANCH"
             git checkout -B "$BRANCH" FETCH_HEAD
             echo "open=true" >> "$GITHUB_OUTPUT"
