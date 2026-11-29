@@ -22,9 +22,19 @@ jobs:
     timeout-minutes: 20
     env:
       BRANCH: near-rotation/auto
-      REPORT: ${{ runner.temp }}/rotation-report.md
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      # An open watcher PR is extended rather than replaced, so values from hosts an earlier poll saw stay pending.
+      - name: Continue the open allowlist PR, if any
+        id: base
+        run: |
+          echo "REPORT=$RUNNER_TEMP/rotation-report.md" >> "$GITHUB_ENV"
+          if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')" ]; then
+            git fetch --quiet origin "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,22 +47,17 @@ jobs:
         run: npm test && npm run test:failclosed && npx tsc --noEmit
       - name: Open or update the allowlist PR
         if: steps.watch.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          if git fetch --quiet origin "$BRANCH" && git diff --quiet FETCH_HEAD -- lib/near-ai/measurements.ts; then
-            echo "Open PR on $BRANCH already has these values."
-            exit 0
-          fi
           title="Allowlist NEAR AI Cloud enclave rotation ($(date -u +%F))"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git commit -am "$title"
-          git push --force origin "$BRANCH"
-          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')" ]; then
-            gh pr edit "$BRANCH" --title "$title" --body-file "$REPORT"
+          if [ "${{ steps.base.outputs.open }}" = "true" ]; then
+            git push origin "$BRANCH"
+            gh pr comment "$BRANCH" --body-file "$REPORT"
           else
+            git push --force origin "$BRANCH"
             gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$REPORT"
           fi
       - name: Fail on values that need a manual review
